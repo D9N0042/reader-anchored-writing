@@ -1,5 +1,7 @@
 # reader-anchored-writing
 
+English | [简体中文](README.zh-CN.md)
+
 Still struggling with claudish? Drowning among literature but the Claude still feed you highly compressed information making you no fxxking idea what does it talk about? Losing your patient and nearly on the edge of swearing to the conversation? Try this Claude Code skill that rewrites Claude's own reports, plans and summaries so that someone without Claude's working context can follow them. Its tests are taken from three studies of how readers process text: Gopen & Swan (1990), McNamara et al. (1996) and Mann & Thompson (1988).
 
 **Before:**
@@ -143,14 +145,3 @@ Feedback, test results and improvements are welcome. Please open an issue or a p
 ## License
 
 MIT
-
-## 中文说明
-
-这个 skill 改写 Claude 自己写的汇报、计划和摘要，让没有 Claude 工作上下文的人也能看懂。它针对两个问题。一是文字按 Claude 的工作过程组织，而不是按读者自己的框架。二是用标签代替内容，比如只说"四个维度"，不说是哪四个。
-
-对 Claude 说「看不懂」，或者输入 `/reader-anchored-writing`，它会先问你用哪套方案。也可以直接输入 `/reader-anchored-writing quick` 或 `/reader-anchored-writing full` 来指定。
-
-- **快速方案：** 优点是马上就能看到改写结果，指出哪一段看不懂就只改那一段。缺点是不逐句检查，也不核对事实，可能有漏掉的错误，长文章的前后也未必连贯。适合对话中途想马上看懂。
-- **完整方案：** 优点是用脚本逐句检查，对照原文核对事实，再通读全篇看前后是否连贯。缺点是更慢、更费 token，开始前可能要先问你一个问题。适合篇幅较长、要发布、要转给别人，或者要靠它做决定的内容。
-
-每条检查的理论来源见上面的 How it works，欢迎测试、反馈和改进。

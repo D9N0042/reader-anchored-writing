@@ -41,9 +41,25 @@ Tell Claude you didn't understand its last answer ("I don't get it", "this is un
 /reader-anchored-writing
 ```
 
-Claude also follows the skill when it writes something that will be forwarded to a third party.
+## Quick mode and full mode
 
-If you have set up another way of explaining unclear output, for example a skill that passes the work to a different model, then saying only that you didn't understand makes Claude ask which route you want first.
+Before rewriting, Claude asks which mode you want:
+
+| | Advantages | Drawbacks | Best for |
+|---|---|---|---|
+| **Quick** | You get the rewrite straight away. Point at one part and only that part changes. | Sentences and facts are not checked one by one, so mistakes can slip through, and a long text may still not hang together. | Understanding an answer in the middle of a conversation |
+| **Full** | Every sentence is checked, facts are compared with the original, and the whole text is checked for a clear line from start to end. | Slower, uses more tokens, and may start with a question to you. | Long reports, and anything you will publish, forward or base a decision on |
+
+To skip the question, name the mode:
+
+```
+/reader-anchored-writing quick
+/reader-anchored-writing full
+```
+
+Claude uses full mode without asking when it writes something that will be published or forwarded, and when a quick rewrite still leaves you lost. In that second case it first asks what you wanted to know, because the likely cause is that it misread your question.
+
+Full mode runs a small Python script, so it needs Python 3.8 or newer. Quick mode needs nothing.
 
 ## How it works
 
@@ -58,16 +74,22 @@ Two ideas from the literature turn this assumption into a working rule.
 
 ### The procedure
 
-1. **Identify the reader and the text.** The reader may be the user now, the user returning later, or a third party.
-2. **Find the reader's framework.** Claude looks first in documents the reader wrote or works from, then at the goals and questions they have stated, and otherwise at the task they will use the text for. Claude must not invent a structure from the material it read, because that structure is still Claude's own.
-3. **Diagnose the text in three passes.**
-   - Spine: is each part attached to one of the reader's nodes?
-   - Links: does each sentence connect to the one before it?
-   - Content: is every claim complete?
-4. **Rewrite.** Claude writes connected prose that opens from the reader's nodes, states relations in words, and expands every label. Locations go after the meaning or into an index.
-5. **Recheck** the rewrite with the same tests.
+**Both modes** share three steps.
 
-The full instructions are in [`SKILL.md`](SKILL.md).
+1. **Find the reader's framework.** Claude looks first in documents the reader wrote or works from, then at the goals and questions they have stated, and otherwise at the task they will use the text for, which it confirms with you if it has to guess. It must not invent a structure from the material it read, because that structure is still Claude's own.
+2. **Select.** Anything the reader's question does not need is dropped as a whole point, and whatever stays is told in full. Text gets shorter by making fewer points, not by compressing each one.
+3. **Write.** Claude writes connected prose that opens from the reader's nodes, states relations in words, and expands every label. Locations go after the meaning or into an index.
+
+**Quick mode** then checks three things before sending: whether the text answers what the reader wanted to know, whether any label is still empty, and whether anything unread is presented as if it had been read.
+
+**Full mode** checks more thoroughly, in four further steps.
+
+4. **Check each sentence.** A script splits the draft into sentences. For each one, Claude records which of the reader's questions it serves, how it relates to the sentence before, what is unclear in it, and whether its facts match the original. The script refuses to pass until every sentence has an answer.
+5. **Rewrite and check each paragraph.** Problems found in step 4 are fixed paragraph by paragraph, because many faults belong to several sentences together and sentences fixed one at a time read badly when joined.
+6. **Read the whole text.** Claude checks that each part follows from the one before and that the ending answers what the opening raised.
+7. **Recheck what changed.** The script asks again only about sentences that are new or follow something new.
+
+The instructions are in [`SKILL.md`](SKILL.md), the details of full mode in [`references/full-mode.md`](references/full-mode.md), and the script in [`scripts/sentences.py`](scripts/sentences.py).
 
 ### Where each test comes from
 
@@ -75,6 +97,8 @@ The full instructions are in [`SKILL.md`](SKILL.md).
 |---|---|---|
 | Satellite test | When the details are deleted, what remains still states the reader's nodes and Claude's conclusions | Mann & Thompson: deleting satellites leaves a synopsis; keeping only satellites leaves an incoherent text |
 | Relevance by the reader's criteria | An item is included because it bears on the reader's point. If it is offered as support, its concept is the one the point is about | Added from observed failures; no single source |
+| Through-line | Each part follows from the one before, and the ending answers the opening | Added from observed failures; no single source |
+| Fact comparison | The rewrite keeps who or what a claim applies to, how large it is, how certain, and under what conditions | Added from observed failures; no single source |
 | Topic-position test | Sentence openings start from something the reader already has | Gopen & Swan: topic and stress positions |
 | Connective test | A connective ("because", "so", "but") fits between adjacent sentences | Gopen & Swan; McNamara et al. |
 | Headings without links | Detects structure carried by headings and bullets while the sentences beneath them do not connect | McNamara et al.: the version with clear headings but missing local links did worst on concept sorting |
@@ -90,6 +114,8 @@ The full instructions are in [`SKILL.md`](SKILL.md).
 
 - **The diagnosis is functional, not syntactic.** One early option was to code sentences by grammatical structure (subject, predicate, modifiers). Mann & Thompson report that rhetorical relations have no reliable formal markers, so a missing relation cannot be found from sentence form alone. Each test therefore asks what a sentence is meant to do for the reader.
 - **The skill does not aim for "productive gaps".** McNamara et al. found that readers with high background knowledge can learn more from a less coherent text, because filling the gaps forces them to use what they know. That benefit applies to learning. A reader who has delegated the extraction of information to Claude gets only the cost of the gaps. The skill still warns Claude against re-explaining the reader's own framework, since the same study notes that over-explicit text is also a cost.
+- **Structure first, sentences second.** Checking sentences cannot repair a text with the wrong spine: every sentence can pass while the whole still answers the wrong question. Full mode therefore settles the framework and the selection before it checks any sentence.
+- **The script counts, Claude judges.** The script only splits the text and refuses to pass until every sentence has been reviewed. It cannot tell whether a review is right, for the same reason that the diagnosis is not syntactic.
 - **Lists are only for things a reader scans or acts on.** These include steps to perform, a bibliography, and files to download. Reasoning is written as prose, so the relations between its claims are stated rather than implied by layout.
 
 ### Related work used as background
@@ -98,7 +124,8 @@ Several further lines of research shaped the assumption above, but they were rea
 
 ## Status and limitations
 
-- **Testing so far.** The procedure has been checked only by hand, by its author, against a small number of real outputs that readers could not use. In those checks it anticipated most of the readers' corrections. It has not yet been tested in fresh sessions or by independent readers.
+- **Testing so far.** The skill has been checked only by its author, against a small number of real outputs that readers could not use. The splitting script has automated tests (`python3 tests/test_sentences.py`). The skill has not yet been tested in fresh sessions or by independent readers.
+- **Claude checks its own work.** Full mode guarantees that every sentence was reviewed, not that every review was right.
 - **Relevance needs understanding.** The skill can prompt Claude to ask whether a source bears on the reader's argument. Answering that question well still depends on understanding the argument.
 - **Some readers have no framework to find.** When there are no reader documents and no stated goals, the skill falls back on the reader's task, which is a weaker anchor.
 - **The evidence is extrapolated.** McNamara et al. studied school students learning science from text. Applying the results to adults reading reports from an AI assistant is an extrapolation. Their finding on headings without links rests on one measure, and the explanation they offer for it is their own speculation.
@@ -119,4 +146,11 @@ MIT
 
 ## 中文说明
 
-这个 skill 改写 Claude 自己写的汇报、计划和摘要，让没有 Claude 工作上下文的人也能看懂。它针对两个问题。一是文字按 Claude 的工作过程组织，而不是按读者自己的框架。二是用标签代替内容，比如只说"四个维度"，不说是哪四个。对 Claude 说「看不懂」，或者输入 `/reader-anchored-writing`，就会触发它。每条检查的理论来源见上面的 How it works，欢迎测试、反馈和改进。
+这个 skill 改写 Claude 自己写的汇报、计划和摘要，让没有 Claude 工作上下文的人也能看懂。它针对两个问题。一是文字按 Claude 的工作过程组织，而不是按读者自己的框架。二是用标签代替内容，比如只说"四个维度"，不说是哪四个。
+
+对 Claude 说「看不懂」，或者输入 `/reader-anchored-writing`，它会先问你用哪套方案。也可以直接输入 `/reader-anchored-writing quick` 或 `/reader-anchored-writing full` 来指定。
+
+- **快速方案：** 优点是马上就能看到改写结果，指出哪一段看不懂就只改那一段。缺点是不逐句检查，也不核对事实，可能有漏掉的错误，长文章的前后也未必连贯。适合对话中途想马上看懂。
+- **完整方案：** 优点是用脚本逐句检查，对照原文核对事实，再通读全篇看前后是否连贯。缺点是更慢、更费 token，开始前可能要先问你一个问题。适合篇幅较长、要发布、要转给别人，或者要靠它做决定的内容。
+
+每条检查的理论来源见上面的 How it works，欢迎测试、反馈和改进。

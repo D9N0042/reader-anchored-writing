@@ -1,6 +1,6 @@
 # Evidence behind the tests
 
-All three sources were read in full. Each section says what the source found and which part of `SKILL.md` it supports.
+All three sources were read in full. Each section says what the source found and which part of the skill it supports. The tests named here are described in `full-mode.md`.
 
 ## Gopen, G. D., & Swan, J. A. (1990). The science of scientific writing. *American Scientist*, 78(6), 550–558.
 
@@ -53,7 +53,7 @@ The theory describes a text as a tree of relations between spans, mostly asymmet
 
 Used in the skill:
 
-- **Why a purely syntactic check is not enough.** Since relations carry no reliable formal marker, a missing relation cannot be found by parsing sentence form. Pass C is a functional judgement.
+- **Why a purely syntactic check is not enough.** Since relations carry no reliable formal marker, a missing relation cannot be found by parsing sentence form. The script in full mode therefore only splits the text and records the answers; judging each sentence is left to Claude.
 - **Relational propositions.** Each relation conveys an unstated proposition, such as "this result is evidence for that claim". These propositions are essential to coherence; suppressing one breaks the text at that point.
 - **Elaboration subtypes.** The six subtypes (set–member, abstract–instance, whole–part, process–step, object–attribute, generalisation–specific) form the checklist for expanding labels.
 - **Background.** This relation is defined as material without which the reader will not comprehend the nucleus sufficiently. It underlies the background check.

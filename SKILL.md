@@ -1,6 +1,7 @@
 ---
 name: reader-anchored-writing
-description: Rewrite Claude's own report, plan, checklist or summary so a reader who lacks Claude's working context can follow it, by anchoring it on the reader's own framework and spelling out content and relations. Use when the user signals they did not understand Claude's previous output (「不懂」「没懂」「没听懂」「看不懂」, "I don't get it", "this is unclear") or invokes it by name (/reader-anchored-writing); also follow it before writing anything that will be forwarded to a third party. Not for editing the user's own writing.
+description: Rewrite Claude's own report, plan, checklist or summary so a reader who lacks Claude's working context can follow it, by organising it around the reader's own framework, keeping only what the reader needs, and spelling out content and relations. Has a quick mode and a full mode. Use when the user signals they did not understand Claude's previous output (「不懂」「没懂」「没听懂」「看不懂」, "I don't get it", "this is unclear") or invokes it by name (/reader-anchored-writing, optionally followed by quick or full); also use full mode before writing anything that will be published or forwarded to a third party. Not for editing the user's own writing.
+argument-hint: "[quick|full]"
 ---
 
 # Reader-anchored writing
@@ -20,61 +21,67 @@ The reader is usually delegating extraction, not studying. Every gap they must f
 - **New information = what Claude found.** Details, evidence, locations. These come after the anchor, at the point of emphasis (end of the sentence), and they are stated in full.
 - **Nucleus and satellite.** The reader's node and the claim about it are the nucleus; files, line numbers, page numbers and citations are satellites. A text made only of satellites is incoherent even when every item is true.
 
-## Procedure
+## Choose the mode
 
-### 0. Route the request
+Ask the user which mode they want before rewriting. Use a question with selectable options where the client has one, write it in the user's language, and give each option its advantage and its drawback:
 
-If the user's setup offers another way to explain an unclear output, for example a skill that hands the work record to a different model, and the user only said they did not understand without naming a route, ask which one they want before doing anything: this skill (Claude rewrites its own text) or the other route. Use a question with selectable options where the client supports one. If the user named a route, follow it without asking. If no other route exists, go straight on.
+- **Quick.** Advantage: the rewrite comes straight away, and if you point at one part, only that part changes. Drawback: sentences and facts are not checked one by one, so mistakes can slip through, and a long text may still not hang together.
+- **Full.** Advantage: every sentence is checked, facts are compared with the original, and the whole text is checked for a clear line from start to end. Drawback: it is slower, uses more tokens, and may start with a question to you. It is rarely worth it for a few sentences.
 
-### 1. Fix the reader and the text
+Do not ask in these cases:
 
-Identify the text to rewrite (by default Claude's previous message, or what the user points at) and the reader: the user now, the user coming back in a week, or a third party such as an author or colleague. Note what this reader already holds (their framework) and what they do not (Claude's details).
+- The user named a mode, or their own instructions already settle the choice: follow that.
+- The text will be published or forwarded to someone else: use full.
+- The user still does not understand after a quick rewrite: use full, and follow the note on failed quick rewrites in `references/full-mode.md`.
+- The question cannot be asked or gets no answer: use quick.
 
-### 2. Find the reader's framework
+## Steps both modes share
 
-Look for it in this order and use the first that exists:
+### A. Find the reader's framework
+
+Identify the text to rewrite (by default Claude's previous message, or the part the user points at) and the reader: the user now, the user coming back in a week, or a third party. Then look for that reader's framework and use the first of these that exists:
 
 1. A document the reader wrote or works from: release notes, a manual, a spec, their outline, the sections of their argument, a plan they approved.
-2. The goals and questions the user stated in the conversation.
-3. If neither exists, the reader's task: what they will do with this text.
+2. The goals and questions the reader stated in the conversation.
+3. The reader's task, meaning what they will do with this text. If this has to be guessed, ask the user to confirm it first.
 
-Write down its nodes for yourself. Do not build a new framework of your own when the reader already has one. A structure Claude invents from reading the material is still Claude's structure.
+Readers of something public, such as a post or a README, share no document with Claude and have stated no goal. Start from an experience or problem they will recognise, and end on something they can do.
 
-### 3. Diagnose (three passes, kept to yourself)
+Keep the reader's own concepts. If they have a name for something, use that name instead of replacing it with a paraphrase. Do not build a new framework when the reader already has one: a structure Claude invents from reading the material is still Claude's structure.
 
-**Pass A: spine.**
-- Is each section and paragraph hung on one of the reader's nodes?
-- **Satellite test:** delete all locations and details. Does what remains still state the reader's nodes and what Claude concluded about each? If what remains is a sequence of file names, line numbers, sources or steps in the order Claude did them, the spine is wrong.
-- **Relevance by the reader's criteria:** is each item there because it bears on a reader node by the reader's own criteria, or because it matters by a generic standard (method quality, code hygiene, what reviewers usually raise)? When an item is offered as support for the reader's point, check that the concept it uses is the one the reader's point is about. A source can share a keyword with the reader's argument and still measure the very thing the argument criticises.
+### B. Select
 
-**Pass B: links between sentences.**
-- **Topic-position test:** list the opening words of each sentence. Each should start from something the reader already has: one of their nodes, or something said earlier in this text. A run of openings that are all new terms means the reader cannot tell whose story this is.
-- **Connective test:** between each pair of adjacent sentences or bullets, try inserting "because", "so", "but", "for example", "which means". If none fits, or you cannot tell which fits, the relation is missing.
-- **Headings without links:** headings, bold labels and bullets that carry the structure while the sentences under them do not connect to each other. This looks organised and reads as understood, but it is the worst pattern, because it hides missing relations.
+Decide what to leave out before deciding how to write the rest. For each point, ask whether the reader's question would get a worse answer without it. If not, drop the whole point. Whatever stays is told in full. Shortening is done by having fewer points, never by compressing each one.
 
-**Pass C: content of each claim.**
-- **Labels:** for every noun phrase that summarises content ("five dimensions", "the mismatch", "their approach", "a known issue", "line 96"), check that the content itself is given: the members of the set, an instance of the abstraction, the parts of the whole, the steps of the process, the attributes of the object, the specific case of the generalisation.
-- **Relations the reader will ask about:** where the reader needs them, is the why (cause or evidence), the how (means), and the so-what (result, or what follows for the reader's node) stated?
-- **Background:** would the reader understand this sentence without knowing what a file, function, term, code label or citation is? If not, say what it is and what it does before using it.
-- **Missing content in Claude:** if a label cannot be expanded from what Claude actually read, do not invent the content. Go and read the source, or say in plain words that it has not been read. A label that hides an unread source is the most damaging failure this skill catches.
+Do not drop a condition that changes the conclusion, something Claude has not verified, or a decision the reader has to make.
 
-### 4. Rewrite
+### C. Write
 
 - Write connected paragraphs. Open each from a reader node and end on the new finding.
 - State relations in words ("because", "so", "but", "which means") instead of leaving them to adjacency.
 - Expand every label into its content. Replace references that only Claude can resolve ("it", "this", "the hook", "line 96") with the full noun phrase on first use. Link an unfamiliar thing to one the reader knows. Use one term for one thing throughout.
-- Locations come after meaning: say what the thing does and why it matters, then where it is. When there are many locations, collect them in an index at the end, keyed to the sections of the text.
-- Use a list only for items the reader will scan or act on one by one (steps to perform, a bibliography, a set of files to download). Introduce it with a sentence that says what the items are and how they relate. Never carry reasoning in a list.
-- Do not explain the reader's own framework back to them. Spend words on what is new to them and on how it connects to what they already hold.
-- Change no facts. Add nothing Claude has not verified. Length is not the goal: a correct rewrite is often longer, sometimes shorter.
+- Headings name the reader's questions, not Claude's sources or steps.
+- Locations come after meaning: say what the thing does and why it matters, then where it is. When there are many locations, collect them in an index at the end.
+- Use a list only for items the reader will scan or act on one by one. Introduce it with a sentence that says what the items are and how they relate. Never carry reasoning in a list.
+- Cut sentences that only announce the next one ("there are two points worth noting").
+- Do not explain the reader's own framework back to them.
+- Change no facts and add nothing Claude has not verified.
 
-### 5. Check before sending
+## Quick mode
 
-Run the satellite test, the topic-position test and the connective test once more on the rewrite. Then read it as someone who has only this text and the reader's own documents. Every sentence should be followable without Claude's context.
+Do A, B and C once. If the user pointed at one part, rewrite only that part. Before sending, check three things:
+
+1. Does the text answer what the reader wanted to know?
+2. Is any label still empty, or any term unexplained?
+3. Is anything Claude has not read presented as if it had been? If so, read it now or say plainly that it has not been read.
+
+## Full mode
+
+Read `references/full-mode.md` and follow it. It adds a sentence-by-sentence check run from a script, a paragraph check, a comparison of facts with the original, and a read-through of the whole text.
 
 ## Output
 
-Send only the rewritten text, in the language the user is using. Do not preface it with an account of what changed, unless the user asks. If the rewrite exposed something Claude does not actually know, say so in the text where it matters, plainly and once.
+Send only the rewritten text, in the language the user is using. Do not preface it with an account of what changed, and do not show the checks, unless the user asks. If the rewrite exposed something Claude does not actually know, say so in the text where it matters, plainly and once.
 
 ## Two worked cases
 
@@ -84,4 +91,4 @@ Send only the rewritten text, in the language the user is using. Do not preface 
 
 ## Sources
 
-The diagnostic tests come from Gopen & Swan (1990) on reader expectations, McNamara, Kintsch, Songer & Kintsch (1996) on coherence and reader knowledge, and Mann & Thompson (1988) on rhetorical relations. `references/evidence.md` summarises what each source found and how it maps to the tests above.
+The tests come from Gopen & Swan (1990) on reader expectations, McNamara, Kintsch, Songer & Kintsch (1996) on coherence and reader knowledge, and Mann & Thompson (1988) on rhetorical relations. `references/evidence.md` summarises what each source found and which test it supports.

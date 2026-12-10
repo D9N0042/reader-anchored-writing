@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-Still struggling with claudish? Drowning among literature but the Claude still feed you highly compressed information making you no fxxking idea what does it talk about? Losing your patient and nearly on the edge of swearing to the conversation? Try this Claude Code skill that rewrites Claude's own reports, plans and summaries so that someone without Claude's working context can follow them. Its tests are taken from three studies of how readers process text: Gopen & Swan (1990), McNamara et al. (1996) and Mann & Thompson (1988).
+Still struggling with claudish? Drowning among literature but the Claude still feed you highly compressed information making you no fxxking idea what does it talk about? Losing your patient and nearly on the edge of swearing to the conversation? Try this Claude Code skill—it rewrites Claude's own reports, plans, and summaries so anyone without Claude's working context can follow them. Its checks draw on three studies of how readers process text: Gopen & Swan (1990), McNamara et al. (1996), and Mann & Thompson (1988).
 
 **Before:**
 
@@ -18,14 +18,14 @@ Still struggling with claudish? Drowning among literature but the Claude still f
 >
 > *Locations: retry switch in `mailer.py`, line 42; production setting in `settings/prod.py`, line 118; template in `templates/reset.html`.*
 
-The reader asked one question: why do some users get no email? The rewrite is organised around that question and says how the findings connect. The file locations come after the meaning.
+The reader had one question: why aren't some users getting the email? The rewrite follows that question from start to finish, spells out how the findings connect, and moves file locations to the end.
 
 ## What it fixes
 
-Claude writes with everything it touched in view: file paths, line numbers, search results and sources, in the order it found them. A reader holds something else: their own goals, outline and documents, and not the details. This produces two failures.
+When Claude writes a report, everything it just touched sits in front of it: file paths, line numbers, search results, and sources, all in the order it happened to find them. A reader holds something else in mind: their own goals, outline, and working documents—not those raw details. That mismatch causes two failures:
 
-- **Wrong spine.** The text follows Claude's work trace, or a generic idea of what matters, instead of the reader's framework. The reader has to reorganise it before they can use it.
-- **Labels instead of content.** "The study identifies four dimensions" without saying which four; "the import fails" without saying what the import is for. The label is enough for Claude, because the referent is in its context, but for the reader it is empty. Sometimes Claude does not have the content either, and the label hides that.
+- **Wrong spine.** The text follows Claude's search trail—or a generic checklist of what usually matters—instead of the reader's framework, forcing the reader to reorganise everything before they can use it.
+- **Labels instead of content.** Claude writes "the study identifies four dimensions" without naming the four, or "the import fails" without saying what the import is for. To Claude, the label feels complete because the referent sits in its context; to the reader, it is empty. Sometimes Claude hasn't read the content either, and the label hides that gap.
 
 ## Install
 
@@ -37,7 +37,7 @@ Claude Code loads it automatically. For other agents that support skills, copy t
 
 ## Usage
 
-Tell Claude you didn't understand its last answer ("I don't get it", "this is unclear", 「看不懂」), or run it directly:
+Tell Claude you didn't understand its last answer ("I don't get it", "this is unclear", 「看不懂」), or invoke it directly:
 
 ```
 /reader-anchored-writing
@@ -49,92 +49,92 @@ Before rewriting, Claude asks which mode you want:
 
 | | Advantages | Drawbacks | Best for |
 |---|---|---|---|
-| **Quick** | You get the rewrite straight away. Point at one part and only that part changes. | Sentences and facts are not checked one by one, so mistakes can slip through, and a long text may still not hang together. | Understanding an answer in the middle of a conversation |
-| **Full** | Every sentence is checked, facts are compared with the original, and the whole text is checked for a clear line from start to end. | Slower, uses more tokens, and may start with a question to you. | Long reports, and anything you will publish, forward or base a decision on |
+| **Quick** | Immediate rewrite. Point at one section you don't follow and only that part changes. | Skips sentence-by-sentence checks and fact comparison; errors can slip through, and longer pieces may still lack flow. | Clearing up an answer mid-conversation |
+| **Full** | Checks every sentence, verifies facts against the source, and reviews the whole piece for a clear through-line. | Slower, uses more tokens, and may open with a clarifying question. | Longer reports, and anything you plan to publish, forward, or act on |
 
-To skip the question, name the mode:
+To skip the prompt, specify the mode directly:
 
 ```
 /reader-anchored-writing quick
 /reader-anchored-writing full
 ```
 
-Claude uses full mode without asking when it writes something that will be published or forwarded, and when a quick rewrite still leaves you lost. In that second case it first asks what you wanted to know, because the likely cause is that it misread your question.
+Claude switches straight to full mode without asking when writing something meant to be published or forwarded, or when a quick rewrite still leaves you lost. In that second case, it first asks what you wanted to know, since the likely cause is that it misread your goal from the start.
 
-Full mode runs a small Python script, so it needs Python 3.8 or newer. Quick mode needs nothing.
+Full mode runs a small Python script and requires Python 3.8 or newer; quick mode needs nothing extra.
 
 ## How it works
 
 ### The model behind it
 
-The skill rests on one assumption. When a reader cannot use Claude's output, the cause is usually not that Claude cannot write clearly. More often Claude does not know who the reader is or what framework they hold. Once a reader supplies that information in a correction, Claude typically rewrites well straight away. The skill makes Claude look for the information before the reader has to give it.
+The skill starts from a simple premise: when Claude's output is hard to follow, the issue is rarely that Claude can't write clearly. More often, it doesn't know who is reading or what framework they have in mind. Supply that context in a follow-up correction and Claude usually writes well right away—so this skill makes it look for that context before you have to step in.
 
-Two ideas from the literature turn this assumption into a working rule.
+Two ideas from the literature turn that premise into concrete rules:
 
-- **Old and new information** (Gopen & Swan). Readers expect a sentence to open with something they already know and to end on what is new. For this skill, the old information is the reader's own nodes: sections of their outline, chapters of their documentation, the questions they asked. The new information is what Claude found.
-- **Nucleus and satellite** (Mann & Thompson). In a coherent text, central claims are supported by subordinate material. Here the reader's node and Claude's conclusion about it form the nucleus. Files, line numbers, page numbers and citations are satellites. A text made only of satellites is incoherent even when every item in it is true.
+- **Old information before new** (Gopen & Swan). Readers expect a sentence to open with something familiar and end on what is new. Here, old information means the reader's own nodes—sections of an outline, chapters of documentation, or questions asked—while new information is what Claude found.
+- **Nucleus and satellite** (Mann & Thompson). Coherent writing pairs central claims with supporting detail. The reader's node and Claude's conclusion about it form the nucleus; file paths, line numbers, page numbers, and citations are satellites. A text built only out of satellites reads like disconnected fragments even when every line is true.
 
 ### The procedure
 
-**Both modes** share three steps.
+**Both modes** share three steps:
 
-1. **Find the reader's framework.** Claude looks first in documents the reader wrote or works from, then at the goals and questions they have stated, and otherwise at the task they will use the text for, which it confirms with you if it has to guess. It must not invent a structure from the material it read, because that structure is still Claude's own.
-2. **Select.** Anything the reader's question does not need is dropped as a whole point, and whatever stays is told in full. Text gets shorter by making fewer points, not by compressing each one.
-3. **Write.** Claude writes connected prose that opens from the reader's nodes, states relations in words, and expands every label. Locations go after the meaning or into an index.
+1. **Find the reader's framework.** Claude checks documents the reader wrote or works from first, then the goals and questions they stated, and otherwise the task the text needs to serve—confirming with you if it has to guess. It must not invent a structure from the sources it read, because that is still Claude's structure.
+2. **Select.** Drop whole points that don't serve the reader's question, and tell whatever stays in full. Text gets shorter by covering fewer points, not by compressing each one.
+3. **Write.** Produce connected prose that opens from the reader's nodes, states links between sentences in plain words, and expands every label. Locations follow the meaning or move to an index at the end.
 
-**Quick mode** then checks three things before sending: whether the text answers what the reader wanted to know, whether any label is still empty, and whether anything unread is presented as if it had been read.
+**Quick mode** then runs three final checks before sending: whether the text answers what the reader wanted to know, whether any label is still empty, and whether anything unread is presented as if it had been read.
 
-**Full mode** checks more thoroughly, in four further steps.
+**Full mode** adds four steps:
 
-4. **Check each sentence.** A script splits the draft into sentences. For each one, Claude records which of the reader's questions it serves, how it relates to the sentence before, what is unclear in it, and whether its facts match the original. The script refuses to pass until every sentence has an answer.
-5. **Rewrite and check each paragraph.** Problems found in step 4 are fixed paragraph by paragraph, because many faults belong to several sentences together and sentences fixed one at a time read badly when joined.
-6. **Read the whole text.** Claude checks that each part follows from the one before and that the ending answers what the opening raised.
-7. **Recheck what changed.** The script asks again only about sentences that are new or follow something new.
+4. **Check each sentence.** A script splits the draft into individual sentences. For each one, Claude logs which reader question it answers, how it links to the previous sentence, anything unclear, and whether its facts match the source. The script blocks completion until every sentence has an entry.
+5. **Rewrite by paragraph.** Issues flagged in step 4 are fixed at the paragraph level, because many faults span multiple sentences and patching sentences in isolation produces choppy prose.
+6. **Read the whole piece.** Claude checks that each section follows naturally from the last and that the ending answers what the opening raised.
+7. **Recheck edits.** The script asks again only about newly written sentences and the sentences immediately following them.
 
-The instructions are in [`SKILL.md`](SKILL.md), the details of full mode in [`references/full-mode.md`](references/full-mode.md), and the script in [`scripts/sentences.py`](scripts/sentences.py).
+Full instructions are in [`SKILL.md`](SKILL.md), full-mode details in [`references/full-mode.md`](references/full-mode.md), and the splitting script in [`scripts/sentences.py`](scripts/sentences.py).
 
 ### Where each test comes from
 
 | Test | What it checks | Source |
 |---|---|---|
-| Satellite test | When the details are deleted, what remains still states the reader's nodes and Claude's conclusions | Mann & Thompson: deleting satellites leaves a synopsis; keeping only satellites leaves an incoherent text |
-| Relevance by the reader's criteria | An item is included because it bears on the reader's point. If it is offered as support, its concept is the one the point is about | Added from observed failures; no single source |
-| Through-line | Each part follows from the one before, and the ending answers the opening | Added from observed failures; no single source |
-| Fact comparison | The rewrite keeps who or what a claim applies to, how large it is, how certain, and under what conditions | Added from observed failures; no single source |
+| Satellite test | With details stripped away, what remains still states the reader's nodes and Claude's conclusions | Mann & Thompson: deleting satellites leaves a synopsis; keeping only satellites leaves an incoherent text |
+| Relevance by the reader's criteria | An item stays because it serves the reader's point; if offered as support, it uses the exact concept the point is about | Observed failure cases (no single paper) |
+| Through-line | Each part follows from the one before, and the ending answers the opening | Observed failure cases (no single paper) |
+| Fact comparison | The rewrite preserves who or what a claim applies to, its size, its certainty, and its conditions | Observed failure cases (no single paper) |
 | Topic-position test | Sentence openings start from something the reader already has | Gopen & Swan: topic and stress positions |
-| Connective test | A connective ("because", "so", "but") fits between adjacent sentences | Gopen & Swan; McNamara et al. |
-| Headings without links | Detects structure carried by headings and bullets while the sentences beneath them do not connect | McNamara et al.: the version with clear headings but missing local links did worst on concept sorting |
-| Label expansion | Each summarising phrase gives its content: members of a set, instances of an abstraction, parts of a whole, steps of a process | Mann & Thompson: six subtypes of the elaboration relation |
-| Why / how / so-what | Cause, means and consequence are stated where the reader needs them | Mann & Thompson: the relation set |
-| Background check | Terms, files and citations are explained before they are used | Mann & Thompson: the background relation |
-| Unread-source check | A label Claude cannot expand means it must read the source or say it has not | Gopen & Swan: fixing structure exposes gaps in the writer's thinking |
-| Rewrite techniques | Full noun phrases in place of ambiguous references, links from unfamiliar to familiar concepts, explicit connectives, one term for one thing | McNamara et al.: the four local-coherence revisions |
+| Connective test | A connective ("because", "so", "but") fits cleanly between adjacent sentences | Gopen & Swan; McNamara et al. |
+| Headings without links | Catches structure held up by headings and bullets while the sentences beneath them don't connect | McNamara et al.: the version with clear headings but missing local links scored worst on concept sorting |
+| Label expansion | Every summarising phrase gives its content: members of a set, instances of an abstraction, parts of a whole, steps of a process | Mann & Thompson: six subtypes of the elaboration relation |
+| Why / how / so-what | Cause, means, and consequence are stated wherever the reader needs them | Mann & Thompson: the relation set |
+| Background check | Terms, files, and citations are explained before use | Mann & Thompson: the background relation |
+| Unread-source check | A label Claude cannot expand means it must read the source or state that it has not | Gopen & Swan: fixing structure exposes gaps in the writer's knowledge |
+| Rewrite techniques | Full noun phrases instead of vague references, links from unfamiliar to familiar concepts, explicit connectives, one term per concept | McNamara et al.: the four local-coherence revisions |
 
-[`references/evidence.md`](references/evidence.md) summarises what each study found and how far its results support each test.
+[`references/evidence.md`](references/evidence.md) summarises what each study found and how each test maps to it.
 
 ### Design decisions
 
-- **The diagnosis is functional, not syntactic.** One early option was to code sentences by grammatical structure (subject, predicate, modifiers). Mann & Thompson report that rhetorical relations have no reliable formal markers, so a missing relation cannot be found from sentence form alone. Each test therefore asks what a sentence is meant to do for the reader.
-- **The skill does not aim for "productive gaps".** McNamara et al. found that readers with high background knowledge can learn more from a less coherent text, because filling the gaps forces them to use what they know. That benefit applies to learning. A reader who has delegated the extraction of information to Claude gets only the cost of the gaps. The skill still warns Claude against re-explaining the reader's own framework, since the same study notes that over-explicit text is also a cost.
-- **Structure first, sentences second.** Checking sentences cannot repair a text with the wrong spine: every sentence can pass while the whole still answers the wrong question. Full mode therefore settles the framework and the selection before it checks any sentence.
-- **The script counts, Claude judges.** The script only splits the text and refuses to pass until every sentence has been reviewed. It cannot tell whether a review is right, for the same reason that the diagnosis is not syntactic.
-- **Lists are only for things a reader scans or acts on.** These include steps to perform, a bibliography, and files to download. Reasoning is written as prose, so the relations between its claims are stated rather than implied by layout.
+- **Functional, not syntactic.** An early option was tagging sentences by grammar (subject, predicate, modifiers). Because Mann & Thompson note that rhetorical relations carry no reliable formal markers, syntax alone cannot catch missing logic. Each test therefore asks what a sentence actually does for the reader.
+- **No "productive gaps".** McNamara et al. found that high-knowledge readers sometimes learn more from less coherent text because filling gaps forces active recall. That effect applies to studying; a reader delegating extraction to Claude gets only the cost of those gaps. At the same time, the study notes that over-explaining familiar ground adds its own cost, so the skill tells Claude not to re-explain the reader's own framework back to them.
+- **Structure before sentences.** Sentence-level checks cannot fix the wrong spine: every sentence can pass on its own while the piece still answers the wrong question. Full mode therefore settles the framework and selection before checking any sentence.
+- **The script enforces coverage; Claude judges quality.** The script splits the draft and ensures every sentence is reviewed, while Claude judges whether each review is sound—for the same reason that missing relations cannot be detected from surface form.
+- **Lists are for scanning or action.** Use lists only for steps to follow, bibliographies, or files to download. Reasoning belongs in connected prose so links between claims are stated rather than implied by layout.
 
 ### Related work used as background
 
-Several further lines of research shaped the assumption above, but they were read only through abstracts and secondary sources, so no test rests on them. They are the curse of knowledge (Camerer, Loewenstein & Weber, 1989; Hinds, 1999), the given–new contract (Clark & Haviland, 1977), thematic progression (Daneš, 1974), and recent studies of LLM summaries and explanations that find them fluent but less informative than human ones.
+Alongside the three core studies, several other lines of research informed the starting premise (consulted via abstracts and secondary sources only, and not used as the direct basis for any check): the curse of knowledge (Camerer, Loewenstein & Weber, 1989; Hinds, 1999), the given–new contract (Clark & Haviland, 1977), thematic progression (Daneš, 1974), and recent studies finding that LLM summaries and explanations read fluently while carrying less information than human ones.
 
 ## Status and limitations
 
-- **Testing so far.** The skill has been checked only by its author, against a small number of real outputs that readers could not use. The splitting script has automated tests (`python3 tests/test_sentences.py`). The skill has not yet been tested in fresh sessions or by independent readers.
-- **Claude checks its own work.** Full mode guarantees that every sentence was reviewed, not that every review was right.
-- **Relevance needs understanding.** The skill can prompt Claude to ask whether a source bears on the reader's argument. Answering that question well still depends on understanding the argument.
-- **Some readers have no framework to find.** When there are no reader documents and no stated goals, the skill falls back on the reader's task, which is a weaker anchor.
-- **The evidence is extrapolated.** McNamara et al. studied school students learning science from text. Applying the results to adults reading reports from an AI assistant is an extrapolation. Their finding on headings without links rests on one measure, and the explanation they offer for it is their own speculation.
+- **Current testing.** Validated manually by the author against a small set of real outputs, alongside automated tests for the splitting script (`python3 tests/test_sentences.py`). Not yet tested in fresh sessions or by independent readers.
+- **Self-review scope.** Full mode guarantees every sentence is reviewed; the accuracy of each judgement still depends on Claude.
+- **Relevance depends on comprehension.** The skill prompts Claude to check whether a source supports the reader's point; how accurately it judges that depends on how well it understands the argument.
+- **Fallback when no framework exists.** Without reader documents or stated goals, the skill anchors on the reader's downstream task, which gives a looser structure than an explicit outline.
+- **Scope of the empirical evidence.** McNamara et al. studied school students reading science texts, so applying those findings to adults reading AI reports is cross-domain extrapolation. Their result on headings without links comes from a single measure, and the paper flags its proposed explanation as author speculation.
 
 ## Contributing
 
-Feedback, test results and improvements are welcome. Please open an issue or a pull request. Useful contributions include an output Claude produced together with the correction that made it usable, comparisons with and without the skill, and better-grounded tests.
+Issues and pull requests are welcome. Especially useful contributions include an unreadable Claude output paired with the follow-up correction that fixed it, side-by-side comparisons with and without the skill, and stronger empirical checks.
 
 ## References
 

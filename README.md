@@ -1,6 +1,6 @@
 # reader-anchored-writing
 
-A Claude Code skill that rewrites Claude's own reports, plans and summaries so that someone without Claude's working context can follow them. Its tests are taken from three studies of how readers process text: Gopen & Swan (1990), McNamara et al. (1996) and Mann & Thompson (1988).
+Still struggling with claudish? Drowning among literature but the Claude still feed you highly compressed information making you no fxxking idea what does it talk about? Losing your patient and nearly on the edge of swearing to the conversation? Try this Claude Code skill that rewrites Claude's own reports, plans and summaries so that someone without Claude's working context can follow them. Its tests are taken from three studies of how readers process text: Gopen & Swan (1990), McNamara et al. (1996) and Mann & Thompson (1988).
 
 **Before:**
 

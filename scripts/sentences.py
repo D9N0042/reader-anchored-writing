@@ -3,11 +3,14 @@
 
 The script does not judge the writing. It lists every sentence or paragraph
 with an id, then reads the reviewer's answers and reports anything that was
-missed or flagged. Works on English, Chinese and mixed Markdown. Needs only
-the Python standard library (3.8 or newer).
+missed or flagged. It also writes the brief for the cold read, so that the
+reader with no context receives the text and nothing else. Works on English,
+Chinese and mixed Markdown. Needs only the Python standard library (3.8 or
+newer).
 
     sentences.py list FILE [--paragraphs]
     sentences.py check FILE ANSWERS --pass {select,sentence,paragraph}
+    sentences.py brief FILE [--questions QUESTIONS]
 
 Exit codes for check: 0 complete with nothing flagged, 1 complete with flags,
 2 incomplete or invalid.
@@ -42,6 +45,65 @@ HEADING = re.compile(r"^\s{0,3}#{1,6}\s+")
 RULE = re.compile(r"^\s{0,3}([-*_])(\s*\1){2,}\s*$")
 ITEM = re.compile(r"^\s*(?:[-*+•]\s+|\d{1,3}[.)]\s+|\d{1,3}、\s*)")
 TABLE_RULE = re.compile(r"^[\s|:\-]+$")
+
+BRIEF = """\
+You have been handed the text below and nothing else. You do not know who wrote
+it, why, or what work lies behind it. Read it only as it stands.
+
+Rules:
+- Do not open files, search, browse or use any tool. Work only from the text
+  below.
+- Do not fill gaps with guesses about what the writer probably meant. General
+  knowledge that any educated reader has is fine; anything specific to this
+  text's subject that the text does not say is a gap.
+- Saying that you did not understand something is the useful answer here. Do
+  not smooth it over.
+- Answer in the language of the text.
+{questions}
+Report, in this order:
+
+1. The framework you see. In a few sentences: what the text is organised
+   around, what it is trying to answer, and how its parts relate. Describe only
+   what you can see in the text.
+2. Paragraph by paragraph. For each paragraph, in order, quote its first few
+   words, then say in your own words what it tells you. Where you cannot, write
+   "not understood" and say why.
+3. Named things. List every specific thing the text names: an experiment, a
+   design, a test, a concept, a dataset, a measure, a policy, a document, an
+   abbreviation, a person or a group. For each, answer three questions from the
+   text alone: what is it; how was it done or how does it work; what is it for
+   here. After each answer, quote the words of the text that give it, or write
+   "not in the text".
+{question_task}{verdict}. Verdict. Did you understand the text: yes, partly or no. Then list every
+   place you did not understand or had to guess, each with the words of the
+   text it concerns.
+
+-----BEGIN TEXT-----
+{text}
+-----END TEXT-----
+"""
+
+QUESTIONS = """
+The person this text was written for asked these questions, in their own words:
+
+{lines}
+"""
+
+QUESTION_TASK = """4. The reader's questions. For each question above, give the answer you take
+   from the text and quote the words that give it, or write "not answered".
+"""
+
+
+def brief(text, questions=""):
+    """Return the prompt for the cold reader: fixed instructions and the text."""
+    asked = [q.strip() for q in questions.splitlines() if q.strip()]
+    lines = "\n".join("%d. %s" % (n, q) for n, q in enumerate(asked, 1))
+    return BRIEF.format(
+        questions=QUESTIONS.format(lines=lines) if asked else "",
+        question_task=QUESTION_TASK if asked else "",
+        verdict=5 if asked else 4,
+        text=text.strip(),
+    )
 
 
 # --- splitting -------------------------------------------------------------
@@ -238,9 +300,17 @@ def read_answers(text, which):
             errors.append("line %d: say keep or drop, not '%s'" % (n, values[0]))
         elif which == "sentence" and values[1].lower() not in LINKS:
             errors.append("line %d: unknown link '%s'" % (n, values[1]))
+        elif which == "sentence" and values[3].strip().lower() == "same":
+            errors.append("line %d: after 'same:' say what you compared it with (a page, a line, the original wording)" % n)
         else:
             answers[uid] = values
     return answers, errors
+
+
+def same_with_evidence(value):
+    """A facts answer of 'same' must say what it was compared with."""
+    head, _, evidence = value.partition(":")
+    return head.strip().lower() == "same" and bool(evidence.strip())
 
 
 def problems(values, which, kind):
@@ -257,7 +327,7 @@ def problems(values, which, kind):
             found.append("repeats what was just said")
         if low[2] not in ("-", "none", "n/a"):
             found.append("unclear: " + values[2])
-        if low[3] not in ("same", "n/a"):
+        if low[3] != "n/a" and not same_with_evidence(values[3]):
             found.append("facts: " + values[3])
     elif which == "paragraph":
         if low[0] == "several":
@@ -320,6 +390,9 @@ def main(argv=None):
     p.add_argument("file")
     p.add_argument("answers")
     p.add_argument("--pass", dest="which", required=True, choices=sorted(FIELDS))
+    p = sub.add_parser("brief", help="write the prompt for the cold reader")
+    p.add_argument("file")
+    p.add_argument("--questions", help="file with the reader's own questions, one per line")
     args = parser.parse_args(argv)
 
     for stream in (sys.stdout, sys.stderr):
@@ -328,10 +401,17 @@ def main(argv=None):
     try:
         text = Path(args.file).read_text(encoding="utf-8-sig")
         answers = Path(args.answers).read_text(encoding="utf-8-sig") if args.command == "check" else ""
+        asked = Path(args.questions).read_text(encoding="utf-8-sig") if getattr(args, "questions", None) else ""
     except OSError as error:
         print("Error: %s" % error, file=sys.stderr)
         return 2
 
+    if args.command == "brief":
+        if not text.strip():
+            print("Error: the text is empty", file=sys.stderr)
+            return 2
+        print(brief(text, asked), end="")
+        return 0
     if args.command == "list":
         last = None
         for uid, p, kind, piece in units(text, args.paragraphs):

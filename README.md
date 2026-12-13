@@ -84,12 +84,13 @@ Two ideas from the literature turn that premise into concrete rules:
 
 **Quick mode** then runs three final checks before sending: whether the text answers what the reader wanted to know, whether any label is still empty, and whether anything unread is presented as if it had been read.
 
-**Full mode** adds four steps:
+**Full mode** adds five steps:
 
 4. **Check each sentence.** A script splits the draft into individual sentences. For each one, Claude logs which reader question it answers, how it links to the previous sentence, anything unclear, and whether its facts match the source. The script blocks completion until every sentence has an entry.
 5. **Rewrite by paragraph.** Issues flagged in step 4 are fixed at the paragraph level, because many faults span multiple sentences and patching sentences in isolation produces choppy prose.
 6. **Read the whole piece.** Claude checks that each section follows naturally from the last and that the ending answers what the opening raised.
 7. **Recheck edits.** The script asks again only about newly written sentences and the sentences immediately following them.
+8. **Cold read.** A new subagent receives only the draft and, if you asked any, your own questions word for word—never your framework or any of Claude's context. It reports the framework it sees, restates each paragraph, explains for every experiment, concept or dataset the text names what it is, how it was done and what it is for, and lists where it did not understand. Claude fixes each point and has a new subagent read again, at most twice.
 
 Full instructions are in [`SKILL.md`](SKILL.md), full-mode details in [`references/full-mode.md`](references/full-mode.md), and the splitting script in [`scripts/sentences.py`](scripts/sentences.py).
 
@@ -127,7 +128,7 @@ Alongside the three core studies, several other lines of research informed the s
 ## Status and limitations
 
 - **Current testing.** Validated manually by the author against a small set of real outputs, alongside automated tests for the splitting script (`python3 tests/test_sentences.py`). Not yet tested in fresh sessions or by independent readers.
-- **Self-review scope.** Full mode guarantees every sentence is reviewed; the accuracy of each judgement still depends on Claude.
+- **Self-review scope.** Full mode guarantees every sentence is reviewed; the accuracy of each judgement still depends on Claude. The cold read is the one check done by a reader without Claude's context; facts are still checked only by Claude, because the cold reader has no sources.
 - **Relevance depends on comprehension.** The skill prompts Claude to check whether a source supports the reader's point; how accurately it judges that depends on how well it understands the argument.
 - **Fallback when no framework exists.** Without reader documents or stated goals, the skill anchors on the reader's downstream task, which gives a looser structure than an explicit outline.
 - **Scope of the empirical evidence.** McNamara et al. studied school students reading science texts, so applying those findings to adults reading AI reports is cross-domain extrapolation. Their result on headings without links comes from a single measure, and the paper flags its proposed explanation as author speculation.

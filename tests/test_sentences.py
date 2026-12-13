@@ -66,24 +66,24 @@ class Check(unittest.TestCase):
         return "\n".join("%s | %s" % (i, r) for i, r in zip(ids, rows))
 
     def test_clean(self):
-        rows = ["Q1 | start | - | same", "Q1 | cause | - | same", "Q2 | result | - | n/a"]
+        rows = ["Q1 | start | - | same: p. 2", "Q1 | cause | - | same: original line 3", "Q2 | result | - | n/a"]
         self.assertEqual(s.check(self.text, self.lines(rows), "sentence")[0], 0)
 
     def test_flags(self):
-        rows = ["Q1 | start | - | same", "none | none | \"point\" | size dropped", "Q1 | restatement | - | same"]
+        rows = ["Q1 | start | - | same: p. 1", "none | none | \"point\" | size dropped", "Q1 | restatement | - | same: p. 1"]
         code, report = s.check(self.text, self.lines(rows), "sentence")
         self.assertEqual(code, 1)
         for part in ("2 flagged", "none of the reader", "no clear link", 'unclear: "point"', "size dropped", "repeats"):
             self.assertIn(part, report)
 
     def test_missing(self):
-        code, report = s.check(self.text, self.lines(["Q1 | start | - | same"]), "sentence")
+        code, report = s.check(self.text, self.lines(["Q1 | start | - | same: p. 1"]), "sentence")
         self.assertEqual(code, 2)
         self.assertIn("1 of 3", report)
 
     def test_only_changed_sentences_need_new_answers(self):
         self.text = "One. Two. Three.\n\nFour. Five."
-        old = self.lines(["Q1 | start | - | same"] * 5)
+        old = self.lines(["Q1 | start | - | same: p. 1"] * 5)
         # Changing "Two" affects it and the sentence that follows it.
         code, report = s.check("One. Other. Three.\n\nFour. Five.", old, "sentence")
         self.assertEqual(code, 2)
@@ -101,10 +101,11 @@ class Check(unittest.TestCase):
 
     def test_list_items_need_no_link(self):
         self.text = "- a\n- b"
-        self.assertEqual(s.check(self.text, self.lines(["Q1 | n/a | - | same"] * 2), "sentence")[0], 0)
+        self.assertEqual(s.check(self.text, self.lines(["Q1 | n/a | - | same: p. 1"] * 2), "sentence")[0], 0)
 
     def test_invalid(self):
-        for rows in (["Q1 | maybe | - | same"] * 3, ["Q1 | start"] * 3, ["Q1 | start | | same"] * 3):
+        for rows in (["Q1 | maybe | - | same: p. 1"] * 3, ["Q1 | start"] * 3, ["Q1 | start | | same: p. 1"] * 3,
+                     ["Q1 | start | - | same"] * 3):
             self.assertEqual(s.check(self.text, self.lines(rows), "sentence")[0], 2)
         self.assertEqual(s.check("", "", "sentence")[0], 2)
 
@@ -117,6 +118,43 @@ class Check(unittest.TestCase):
         code, report = s.check(self.text, self.lines(rows, True), "paragraph")
         self.assertEqual(code, 1)
         self.assertIn("more than one thing", report)
+
+    def test_same_needs_evidence(self):
+        code, report = s.check(self.text, self.lines(["Q1 | start | - | same"] * 3), "sentence")
+        self.assertEqual(code, 2)
+        self.assertIn("what you compared it with", report)
+        code, report = s.check(self.text, self.lines(["Q1 | start | - | same:"] * 3), "sentence")
+        self.assertEqual(code, 1)
+
+
+class Brief(unittest.TestCase):
+    text = "# Plan\n\nThe CV test shows bias. The vote game too.\n"
+
+    def test_text_is_given_whole_and_alone(self):
+        out = s.brief(self.text)
+        self.assertIn("-----BEGIN TEXT-----\n# Plan\n\nThe CV test shows bias. The vote game too.\n-----END TEXT-----", out)
+        self.assertNotIn("asked these questions", out)
+        self.assertIn("4. Verdict", out)
+        self.assertIn("Do not open files", out)
+
+    def test_questions_are_numbered_verbatim(self):
+        out = s.brief(self.text, "What did they test?\n\n为什么要比较？\n")
+        self.assertIn("1. What did they test?\n2. 为什么要比较？", out)
+        self.assertIn("4. The reader's questions", out)
+        self.assertIn("5. Verdict", out)
+
+    def test_command(self):
+        import tempfile, io, contextlib
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "draft.md"
+            f.write_text(self.text, encoding="utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(s.main(["brief", str(f)]), 0)
+            self.assertEqual(buf.getvalue(), s.brief(self.text))
+            (Path(d) / "empty.md").write_text("", encoding="utf-8")
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(s.main(["brief", str(Path(d) / "empty.md")]), 2)
 
 
 if __name__ == "__main__":
